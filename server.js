@@ -385,6 +385,27 @@ app.get('/api/leonardo/status/:id', (req, res) => {
   res.json({ success: true, status: 'completed', result: { imageUrl: 'test' } });
 });
 
+// Leonardo AI compatibility endpoints
+app.post('/api/leonardo/transform', (req, res) => {
+  console.log('📸 Leonardo transform request received:', req.body);
+  res.json({ 
+    success: true, 
+    transformId: Date.now().toString(), 
+    status: 'processing' 
+  });
+});
+
+app.get('/api/leonardo/status/:id', (req, res) => {
+  console.log('📋 Leonardo status check for ID:', req.params.id);
+  res.json({ 
+    success: true, 
+    status: 'completed', 
+    result: { 
+      imageUrl: 'https://example.com/generated-image.jpg' 
+    } 
+  });
+});
+
 // Error handling middleware
 app.use((error, req, res, next) => {
   console.error('Unhandled error:', error);
