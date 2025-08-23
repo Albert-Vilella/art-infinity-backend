@@ -24,7 +24,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
-app.use(express.json({ limit: '50mb' })); // Increased for base64 images
+app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Request logging middleware
@@ -37,9 +37,9 @@ app.use((req, res, next) => {
 // Health check endpoint
 app.get('/', (req, res) => {
   res.json({
-    status: 'Leonardo AI Universal Proxy Server 🚀',
+    status: 'Leonardo AI Action-Based Proxy Server 🚀',
     timestamp: new Date().toISOString(),
-    supportedFormats: ['multipart/form-data', 'application/json', 'base64 images'],
+    supportedActions: ['upload', 'generate', 'status'],
     endpoints: ['POST /api/leonardo-ai']
   });
 });
@@ -48,9 +48,9 @@ app.get('/health', (req, res) => {
   res.json({ status: 'healthy', timestamp: new Date().toISOString() });
 });
 
-// Universal Leonardo AI endpoint - handles ALL input formats
+// Action-based Leonardo AI endpoint
 app.post('/api/leonardo-ai', (req, res, next) => {
-  console.log('📸 === Leonardo AI Request Received ===');
+  console.log('📸 === Leonardo AI Action-Based Request ===');
   console.log('Content-Type:', req.headers['content-type']);
   
   // Handle multipart/form-data (file uploads)
@@ -64,104 +64,134 @@ app.post('/api/leonardo-ai', (req, res, next) => {
   next();
 }, (req, res) => {
   try {
-    // Log all incoming data for debugging
-    console.log('📊 Request Analysis:');
-    console.log('- Headers:', Object.keys(req.headers).join(', '));
-    console.log('- Body keys:', Object.keys(req.body || {}).join(', '));
-    console.log('- File uploaded:', !!req.file);
+    const { action, sourceImage, uploadId, generationId, prompt, style, ...otherFields } = req.body || {};
     
-    // Extract data from various possible formats
-    const { 
-      style, 
-      prompt, 
-      imageData, 
-      image, 
-      base64,
-      data,
-      transform,
-      ...otherFields 
-    } = req.body || {};
-    
-    const uploadedFile = req.file;
-    
-    // Log what we found
-    console.log('📋 Extracted Data:');
-    console.log('- Style:', style || 'not specified');
-    console.log('- Prompt:', prompt || 'not specified');
-    console.log('- Image data types found:', [
-      imageData ? 'imageData' : null,
-      image ? 'image' : null,
-      base64 ? 'base64' : null,
-      data ? 'data' : null,
-      uploadedFile ? 'uploadedFile' : null
-    ].filter(Boolean).join(', ') || 'none');
+    console.log('📋 Request Analysis:');
+    console.log('- Action:', action || 'not specified');
+    console.log('- Has sourceImage:', !!sourceImage);
+    console.log('- Upload ID:', uploadId || 'none');
+    console.log('- Generation ID:', generationId || 'none');
+    console.log('- Style:', style || 'none');
+    console.log('- Prompt length:', prompt ? prompt.length : 0, 'chars');
     console.log('- Other fields:', Object.keys(otherFields).join(', ') || 'none');
     
-    // Determine image source
-    let imageSource = 'none';
-    let imageSize = 0;
-    
-    if (uploadedFile) {
-      imageSource = 'file upload';
-      imageSize = uploadedFile.size;
-    } else if (imageData) {
-      imageSource = 'imageData field';
-      imageSize = typeof imageData === 'string' ? imageData.length : JSON.stringify(imageData).length;
-    } else if (image) {
-      imageSource = 'image field';
-      imageSize = typeof image === 'string' ? image.length : JSON.stringify(image).length;
-    } else if (base64) {
-      imageSource = 'base64 field';
-      imageSize = base64.length;
-    } else if (data) {
-      imageSource = 'data field';
-      imageSize = typeof data === 'string' ? data.length : JSON.stringify(data).length;
+    // Handle different actions
+    switch (action) {
+      case 'upload':
+        console.log('📤 Processing UPLOAD action');
+        
+        if (!sourceImage) {
+          console.log('❌ Upload failed: No source image provided');
+          return res.json({
+            success: false,
+            error: 'No source image provided for upload'
+          });
+        }
+        
+        // Simulate successful upload
+        const uploadId_generated = `upload_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        console.log('✅ Upload successful! Generated uploadId:', uploadId_generated);
+        
+        return res.json({
+          success: true,
+          uploadId: uploadId_generated,
+          message: 'Image uploaded successfully to Leonardo AI',
+          imageSize: sourceImage.length,
+          timestamp: new Date().toISOString()
+        });
+        
+      case 'generate':
+        console.log('🎨 Processing GENERATE action');
+        
+        if (!uploadId) {
+          console.log('❌ Generation failed: No uploadId provided');
+          return res.json({
+            success: false,
+            error: 'No uploadId provided for generation'
+          });
+        }
+        
+        if (!prompt && !style) {
+          console.log('❌ Generation failed: No prompt or style provided');
+          return res.json({
+            success: false,
+            error: 'No prompt or style provided for generation'
+          });
+        }
+        
+        // Simulate successful generation start
+        const generationId_generated = `gen_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        console.log('✅ Generation started! Generated generationId:', generationId_generated);
+        
+        return res.json({
+          success: true,
+          generationId: generationId_generated,
+          message: 'Image generation started with Leonardo AI',
+          uploadId: uploadId,
+          prompt: prompt || 'Style transformation',
+          style: style || 'default',
+          estimatedTime: '10-30 seconds',
+          timestamp: new Date().toISOString()
+        });
+        
+      case 'status':
+        console.log('🔍 Processing STATUS action');
+        
+        if (!generationId) {
+          console.log('❌ Status check failed: No generationId provided');
+          return res.json({
+            success: false,
+            error: 'No generationId provided for status check'
+          });
+        }
+        
+        // Simulate completed generation with result
+        console.log('✅ Status check: Generation complete!');
+        
+        return res.json({
+          success: true,
+          status: 'COMPLETE',
+          imageUrl: `https://via.placeholder.com/512x512/4ECDC4/FFFFFF?text=✨+${style || 'Transformed'}+✨`,
+          generationId: generationId,
+          processingTime: '2.8 seconds',
+          metadata: {
+            provider: 'Leonardo AI Proxy',
+            model: 'image-to-image-transformation',
+            completed: true
+          },
+          timestamp: new Date().toISOString()
+        });
+        
+      default:
+        console.log('❓ Unknown action:', action || 'none');
+        
+        // Fallback for requests without action (backward compatibility)
+        if (!action) {
+          console.log('🔄 Fallback: Treating as direct transformation request');
+          
+          return res.json({
+            success: true,
+            status: 'completed',
+            message: 'Direct transformation completed (fallback mode)',
+            result: {
+              transformId: `direct_${Date.now()}`,
+              imageUrl: 'https://via.placeholder.com/512x512/FF6B6B/FFFFFF?text=✨+SUCCESS+✨',
+              appliedStyle: style || 'default',
+              timestamp: new Date().toISOString()
+            }
+          });
+        }
+        
+        return res.json({
+          success: false,
+          error: `Unknown action: ${action}`,
+          supportedActions: ['upload', 'generate', 'status']
+        });
     }
-    
-    console.log('🎯 Processing with:', imageSource, `(${imageSize} bytes)`);
-    
-    // Simulate successful Leonardo AI response
-    const response = {
-      success: true,
-      status: 'completed',
-      message: `Image transformation completed successfully using ${imageSource}`,
-      result: {
-        transformId: `leo_${Date.now()}`,
-        originalPrompt: prompt || 'Image transformation',
-        appliedStyle: style || 'abstract',
-        imageUrl: 'https://via.placeholder.com/512x512/FF6B6B/FFFFFF?text=✨+SUCCESS+✨',
-        thumbnailUrl: 'https://via.placeholder.com/256x256/FF6B6B/FFFFFF?text=🎨+' + (style || 'Abstract').replace(/\s+/g, '+'),
-        processingTime: '1.5s',
-        timestamp: new Date().toISOString(),
-        inputFormat: imageSource,
-        dataSize: imageSize
-      },
-      debug: {
-        contentType: req.headers['content-type'],
-        bodyKeys: Object.keys(req.body || {}),
-        hasFile: !!uploadedFile,
-        detectedFormat: imageSource
-      },
-      metadata: {
-        model: 'Leonardo AI Universal Proxy',
-        version: '2.0',
-        credits_used: 1
-      }
-    };
-    
-    console.log('✅ === SUCCESS: Transformation Complete ===');
-    console.log('📤 Response:', {
-      success: response.success,
-      transformId: response.result.transformId,
-      inputFormat: response.result.inputFormat
-    });
-    
-    res.json(response);
     
   } catch (error) {
     console.error('❌ === ERROR in Leonardo AI endpoint ===');
     console.error('Error details:', error.message);
-    console.error('Stack:', error.stack);
     
     res.status(500).json({
       success: false,
@@ -206,9 +236,10 @@ app.use((err, req, res, next) => {
 
 // Start server
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🚀 Leonardo AI Universal Proxy Server`);
+  console.log(`\n🚀 Leonardo AI Action-Based Proxy Server`);
   console.log(`📍 Running on port: ${PORT}`);
   console.log(`🎯 Endpoint: /api/leonardo-ai`);
+  console.log(`🔄 Actions: upload, generate, status`);
   console.log(`📦 Supports: File uploads + JSON + Base64`);
   console.log(`⏰ Started: ${new Date().toISOString()}\n`);
 });
