@@ -79,7 +79,20 @@ app.get('/', (req, res) => {
   });
 });
 
-// Real Leonardo AI endpoint with actual API integration
+// GET endpoint for Leonardo AI - API status check
+app.get('/api/leonardo-ai', (req, res) => {
+  console.log('📋 GET request to Leonardo AI endpoint - API status check');
+  res.json({
+    success: true,
+    status: 'ready',
+    leonardo_ready: !!fetch,
+    message: 'Leonardo AI proxy is ready',
+    supported_actions: ['upload', 'generate', 'status'],
+    method: 'Use POST with action parameter for actual operations'
+  });
+});
+
+// POST endpoint for Leonardo AI - actual operations
 app.post('/api/leonardo-ai', upload.single('image'), async (req, res) => {
   console.log('=== Leonardo AI API Request ===');
   console.log('Action:', req.body?.action);
@@ -290,7 +303,7 @@ app.use('*', (req, res) => {
     error: 'Route not found',
     method: req.method,
     path: req.originalUrl,
-    availableEndpoints: ['GET /', 'POST /api/leonardo-ai', 'GET /health']
+    availableEndpoints: ['GET /', 'GET /api/leonardo-ai', 'POST /api/leonardo-ai', 'GET /health']
   });
 });
 
@@ -308,6 +321,7 @@ app.listen(port, '0.0.0.0', () => {
   console.log('🔄 Leonardo AI integration initializing...');
   console.log('📋 Available endpoints:');
   console.log('  GET  / - Server info');
+  console.log('  GET  /api/leonardo-ai - API status check');
   console.log('  POST /api/leonardo-ai - Leonardo AI proxy (with fallback)');
   console.log('  GET  /health - Health check');
 });
