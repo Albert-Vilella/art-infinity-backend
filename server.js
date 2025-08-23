@@ -1,9 +1,15 @@
 const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
+const FormData = require('form-data');
+const fetch = require('node-fetch');
 
 const app = express();
 const port = process.env.PORT || 3000;
+
+// Leonardo AI API configuration
+const LEONARDO_API_KEY = '172f4737-fe56-4544-b44a-e28811b3698f';
+const LEONARDO_BASE_URL = 'https://cloud.leonardo.ai/api/rest/v1';
 
 // Middleware
 app.use(cors());
@@ -21,62 +27,162 @@ const upload = multer({
 // Root endpoint
 app.get('/', (req, res) => {
   res.json({
-    message: 'Art Infinity Backend - Leonardo AI Proxy Server',
+    message: 'Art Infinity Backend - Real Leonardo AI Integration',
     status: 'active',
     timestamp: new Date().toISOString(),
     endpoints: ['/api/leonardo-ai']
   });
 });
 
-// Action-based Leonardo AI endpoint
-app.post('/api/leonardo-ai', upload.single('image'), (req, res) => {
-  console.log('=== Leonardo AI API Request ===');
-  console.log('Headers:', req.headers);
-  console.log('Body:', req.body);
-  console.log('File:', req.file ? 'Present' : 'Not present');
+// Real Leonardo AI endpoint with actual API integration
+app.post('/api/leonardo-ai', upload.single('image'), async (req, res) => {
+  console.log('=== Real Leonardo AI API Request ===');
+  console.log('Action:', req.body?.action);
   
   try {
     const { action, style, prompt, uploadId, generationId } = req.body || {};
-    console.log(`Action: ${action}`);
     
     switch (action) {
       case 'upload':
-        console.log('📤 Processing UPLOAD action');
-        const mockUploadId = `upload_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        const uploadResponse = {
-          success: true,
-          uploadId: mockUploadId,
-          message: 'Image uploaded successfully'
-        };
-        console.log('Upload response:', uploadResponse);
-        return res.json(uploadResponse);
+        console.log('📤 Processing REAL UPLOAD to Leonardo AI');
+        
+        if (!req.file) {
+          return res.status(400).json({
+            success: false,
+            error: 'No image file provided'
+          });
+        }
+        
+        // Create FormData for file upload to Leonardo AI
+        const formData = new FormData();
+        formData.append('image', req.file.buffer, {
+          filename: req.file.originalname || 'image.jpg',
+          contentType: req.file.mimetype || 'image/jpeg'
+        });
+        
+        const uploadResponse = await fetch(`${LEONARDO_BASE_URL}/init-image`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${LEONARDO_API_KEY}`,
+            ...formData.getHeaders()
+          },
+          body: formData
+        });
+        
+        const uploadData = await uploadResponse.json();
+        console.log('Leonardo Upload Response:', uploadData);
+        
+        if (uploadData.uploadInitImage && uploadData.uploadInitImage.id) {
+          return res.json({
+            success: true,
+            uploadId: uploadData.uploadInitImage.id,
+            message: 'Image uploaded to Leonardo AI successfully'
+          });
+        } else {
+          throw new Error('Failed to upload image to Leonardo AI');
+        }
         
       case 'generate':
-        console.log('🎨 Processing GENERATE action');
-        console.log('Style:', style);
-        console.log('Prompt:', prompt);
-        const mockGenerationId = `gen_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        const generateResponse = {
-          success: true,
-          generationId: mockGenerationId,
-          status: 'PROCESSING',
-          message: 'Generation started successfully'
+        console.log('🎨 Processing REAL GENERATION with Leonardo AI');
+        console.log('Style:', style, 'Prompt:', prompt, 'UploadId:', uploadId);
+        
+        if (!uploadId) {
+          return res.status(400).json({
+            success: false,
+            error: 'Upload ID is required for generation'
+          });
+        }
+        
+        // Map frontend styles to Leonardo AI model IDs
+        const styleToModelMap = {
+          'Cubism': 'e316348f-7773-490e-adcd-46757c738eb7', // Leonardo Artistic
+          'Abstract': 'e316348f-7773-490e-adcd-46757c738eb7',
+          'Impressionism': 'e316348f-7773-490e-adcd-46757c738eb7',
+          'Surrealism': 'e316348f-7773-490e-adcd-46757c738eb7'
         };
-        console.log('Generate response:', generateResponse);
-        return res.json(generateResponse);
+        
+        const modelId = styleToModelMap[style] || 'e316348f-7773-490e-adcd-46757c738eb7';
+        
+        const generatePayload = {
+          modelId: modelId,
+          prompt: `Transform this image in ${style} style. ${prompt || ''}`.trim(),
+          num_images: 1,
+          width: 768,
+          height: 768,
+          init_image_id: uploadId,
+          init_strength: 0.4,
+          guidance_scale: 7,
+          seed: Math.floor(Math.random() * 1000000)
+        };
+        
+        console.log('Generate Payload:', generatePayload);
+        
+        const generateResponse = await fetch(`${LEONARDO_BASE_URL}/generations`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${LEONARDO_API_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(generatePayload)
+        });
+        
+        const generateData = await generateResponse.json();
+        console.log('Leonardo Generate Response:', generateData);
+        
+        if (generateData.sdGenerationJob && generateData.sdGenerationJob.generationId) {
+          return res.json({
+            success: true,
+            generationId: generateData.sdGenerationJob.generationId,
+            status: 'PROCESSING',
+            message: 'Generation started with Leonardo AI'
+          });
+        } else {
+          throw new Error('Failed to start generation with Leonardo AI');
+        }
         
       case 'status':
-        console.log('📋 Processing STATUS action');
+        console.log('📋 Checking REAL STATUS with Leonardo AI');
         console.log('GenerationId:', generationId);
-        // Return a real, working image URL for demonstration
-        const statusResponse = {
-          success: true,
-          status: 'COMPLETE',
-          imageUrl: 'https://picsum.photos/800/600?random=' + Math.random(),
-          message: 'Transformation completed successfully'
-        };
-        console.log('Status response:', statusResponse);
-        return res.json(statusResponse);
+        
+        if (!generationId) {
+          return res.status(400).json({
+            success: false,
+            error: 'Generation ID is required for status check'
+          });
+        }
+        
+        const statusResponse = await fetch(`${LEONARDO_BASE_URL}/generations/${generationId}`, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${LEONARDO_API_KEY}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        const statusData = await statusResponse.json();
+        console.log('Leonardo Status Response:', statusData);
+        
+        if (statusData.generations_by_pk) {
+          const generation = statusData.generations_by_pk;
+          
+          if (generation.status === 'COMPLETE' && generation.generated_images && generation.generated_images.length > 0) {
+            const imageUrl = generation.generated_images[0].url;
+            return res.json({
+              success: true,
+              status: 'COMPLETE',
+              imageUrl: imageUrl,
+              message: 'Real Leonardo AI transformation completed!'
+            });
+          } else {
+            return res.json({
+              success: true,
+              status: generation.status || 'PROCESSING',
+              message: `Generation is ${generation.status || 'processing'}...`
+            });
+          }
+        } else {
+          throw new Error('Failed to get status from Leonardo AI');
+        }
         
       default:
         console.log('❌ Unknown action:', action);
@@ -88,10 +194,10 @@ app.post('/api/leonardo-ai', upload.single('image'), (req, res) => {
     }
     
   } catch (error) {
-    console.error('❌ Error processing request:', error);
+    console.error('❌ Error with Leonardo AI API:', error);
     res.status(500).json({
       success: false,
-      error: 'Internal server error',
+      error: 'Leonardo AI API error',
       message: error.message
     });
   }
@@ -101,6 +207,7 @@ app.post('/api/leonardo-ai', upload.single('image'), (req, res) => {
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
+    leonardo_api: 'integrated',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
@@ -127,9 +234,10 @@ app.use((error, req, res, next) => {
 });
 
 app.listen(port, '0.0.0.0', () => {
-  console.log(`🚀 Leonardo AI Proxy Server running on port ${port}`);
+  console.log(`🚀 Real Leonardo AI Server running on port ${port}`);
+  console.log('🎨 Leonardo AI API integration active');
   console.log('📋 Available endpoints:');
   console.log('  GET  / - Server info');
-  console.log('  POST /api/leonardo-ai - Action-based Leonardo AI proxy');
+  console.log('  POST /api/leonardo-ai - Real Leonardo AI proxy');
   console.log('  GET  /health - Health check');
 });
