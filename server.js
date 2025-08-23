@@ -4,12 +4,10 @@ const multer = require('multer');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// Configure multer for file uploads (in memory storage)
+// Configure multer for optional file uploads
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
-  },
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
@@ -26,23 +24,23 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '50mb' })); // Increased for base64 images
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Request logging middleware
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
+  console.log('Content-Type:', req.headers['content-type']);
   next();
 });
 
 // Health check endpoint
 app.get('/', (req, res) => {
   res.json({
-    status: 'Leonardo AI Proxy Server is running! 🚀',
+    status: 'Leonardo AI Universal Proxy Server 🚀',
     timestamp: new Date().toISOString(),
-    endpoints: [
-      'POST /api/leonardo-ai - Leonardo AI transformation endpoint'
-    ]
+    supportedFormats: ['multipart/form-data', 'application/json', 'base64 images'],
+    endpoints: ['POST /api/leonardo-ai']
   });
 });
 
@@ -50,81 +48,148 @@ app.get('/health', (req, res) => {
   res.json({ status: 'healthy', timestamp: new Date().toISOString() });
 });
 
-// Leonardo AI endpoint - handles both JSON and file uploads
-app.post('/api/leonardo-ai', upload.single('image'), (req, res) => {
-  console.log('📸 Leonardo AI transformation request received!');
-  console.log('Request body:', req.body);
-  console.log('Uploaded file:', req.file ? 'Yes (file uploaded)' : 'No file');
+// Universal Leonardo AI endpoint - handles ALL input formats
+app.post('/api/leonardo-ai', (req, res, next) => {
+  console.log('📸 === Leonardo AI Request Received ===');
+  console.log('Content-Type:', req.headers['content-type']);
   
+  // Handle multipart/form-data (file uploads)
+  if (req.headers['content-type']?.includes('multipart/form-data')) {
+    console.log('🗂️ Detected: File upload request');
+    return upload.single('image')(req, res, next);
+  }
+  
+  // Handle application/json or other formats
+  console.log('📝 Detected: JSON/Data request');
+  next();
+}, (req, res) => {
   try {
-    // Extract data from request
-    const { style, prompt, imageData } = req.body;
+    // Log all incoming data for debugging
+    console.log('📊 Request Analysis:');
+    console.log('- Headers:', Object.keys(req.headers).join(', '));
+    console.log('- Body keys:', Object.keys(req.body || {}).join(', '));
+    console.log('- File uploaded:', !!req.file);
+    
+    // Extract data from various possible formats
+    const { 
+      style, 
+      prompt, 
+      imageData, 
+      image, 
+      base64,
+      data,
+      transform,
+      ...otherFields 
+    } = req.body || {};
+    
     const uploadedFile = req.file;
     
-    // Simulate processing delay
-    setTimeout(() => {
-      // Log successful processing
-      console.log('✅ Successfully processed Leonardo AI request');
-      console.log('- Style:', style || 'default');
-      console.log('- Prompt:', prompt || 'none');
-      console.log('- File size:', uploadedFile ? uploadedFile.size + ' bytes' : 'no file');
-    }, 100);
+    // Log what we found
+    console.log('📋 Extracted Data:');
+    console.log('- Style:', style || 'not specified');
+    console.log('- Prompt:', prompt || 'not specified');
+    console.log('- Image data types found:', [
+      imageData ? 'imageData' : null,
+      image ? 'image' : null,
+      base64 ? 'base64' : null,
+      data ? 'data' : null,
+      uploadedFile ? 'uploadedFile' : null
+    ].filter(Boolean).join(', ') || 'none');
+    console.log('- Other fields:', Object.keys(otherFields).join(', ') || 'none');
+    
+    // Determine image source
+    let imageSource = 'none';
+    let imageSize = 0;
+    
+    if (uploadedFile) {
+      imageSource = 'file upload';
+      imageSize = uploadedFile.size;
+    } else if (imageData) {
+      imageSource = 'imageData field';
+      imageSize = typeof imageData === 'string' ? imageData.length : JSON.stringify(imageData).length;
+    } else if (image) {
+      imageSource = 'image field';
+      imageSize = typeof image === 'string' ? image.length : JSON.stringify(image).length;
+    } else if (base64) {
+      imageSource = 'base64 field';
+      imageSize = base64.length;
+    } else if (data) {
+      imageSource = 'data field';
+      imageSize = typeof data === 'string' ? data.length : JSON.stringify(data).length;
+    }
+    
+    console.log('🎯 Processing with:', imageSource, `(${imageSize} bytes)`);
     
     // Simulate successful Leonardo AI response
     const response = {
       success: true,
       status: 'completed',
-      message: 'Image transformation completed successfully',
+      message: `Image transformation completed successfully using ${imageSource}`,
       result: {
         transformId: `leo_${Date.now()}`,
         originalPrompt: prompt || 'Image transformation',
         appliedStyle: style || 'abstract',
-        imageUrl: 'https://via.placeholder.com/512x512/4ECDC4/FFFFFF?text=✨+Transformed+Image',
-        thumbnailUrl: 'https://via.placeholder.com/256x256/4ECDC4/FFFFFF?text=📸+Abstract',
-        processingTime: '2.8s',
+        imageUrl: 'https://via.placeholder.com/512x512/FF6B6B/FFFFFF?text=✨+SUCCESS+✨',
+        thumbnailUrl: 'https://via.placeholder.com/256x256/FF6B6B/FFFFFF?text=🎨+' + (style || 'Abstract').replace(/\s+/g, '+'),
+        processingTime: '1.5s',
         timestamp: new Date().toISOString(),
-        originalFileSize: uploadedFile ? uploadedFile.size : null
+        inputFormat: imageSource,
+        dataSize: imageSize
+      },
+      debug: {
+        contentType: req.headers['content-type'],
+        bodyKeys: Object.keys(req.body || {}),
+        hasFile: !!uploadedFile,
+        detectedFormat: imageSource
       },
       metadata: {
-        model: 'Leonardo AI Proxy',
-        version: '1.0',
-        credits_used: 1,
-        uploadHandled: !!uploadedFile
+        model: 'Leonardo AI Universal Proxy',
+        version: '2.0',
+        credits_used: 1
       }
     };
     
-    console.log('✅ Sending successful response with transformed image');
+    console.log('✅ === SUCCESS: Transformation Complete ===');
+    console.log('📤 Response:', {
+      success: response.success,
+      transformId: response.result.transformId,
+      inputFormat: response.result.inputFormat
+    });
+    
     res.json(response);
     
   } catch (error) {
-    console.error('❌ Error in Leonardo AI endpoint:', error);
+    console.error('❌ === ERROR in Leonardo AI endpoint ===');
+    console.error('Error details:', error.message);
+    console.error('Stack:', error.stack);
+    
     res.status(500).json({
       success: false,
       error: 'Internal server error',
-      message: error.message
+      message: error.message,
+      debug: {
+        contentType: req.headers['content-type'],
+        bodyKeys: Object.keys(req.body || {}),
+        hasFile: !!req.file
+      }
     });
   }
 });
 
 // Catch-all for undefined routes
 app.use('*', (req, res) => {
-  console.log(`❓ Unknown route accessed: ${req.method} ${req.originalUrl}`);
+  console.log(`❓ Unknown route: ${req.method} ${req.originalUrl}`);
   res.status(404).json({
     error: 'Route not found',
-    message: `The route ${req.method} ${req.originalUrl} does not exist`,
-    availableRoutes: [
-      'GET /',
-      'GET /health',
-      'POST /api/leonardo-ai'
-    ]
+    message: `${req.method} ${req.originalUrl} does not exist`,
+    availableRoutes: ['GET /', 'GET /health', 'POST /api/leonardo-ai']
   });
 });
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error('💥 Unhandled error:', err);
+  console.error('💥 Unhandled error:', err.message);
   
-  // Handle multer errors specifically
   if (err instanceof multer.MulterError) {
     return res.status(400).json({
       success: false,
@@ -141,20 +206,20 @@ app.use((err, req, res, next) => {
 
 // Start server
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🚀 Leonardo AI Proxy Server with File Upload running on port ${PORT}`);
-  console.log(`📍 Health check: http://localhost:${PORT}/health`);
-  console.log(`🎨 Leonardo endpoint: http://localhost:${PORT}/api/leonardo-ai`);
-  console.log(`📁 File upload support: ENABLED`);
-  console.log(`⏰ Started at: ${new Date().toISOString()}\n`);
+  console.log(`\n🚀 Leonardo AI Universal Proxy Server`);
+  console.log(`📍 Running on port: ${PORT}`);
+  console.log(`🎯 Endpoint: /api/leonardo-ai`);
+  console.log(`📦 Supports: File uploads + JSON + Base64`);
+  console.log(`⏰ Started: ${new Date().toISOString()}\n`);
 });
 
 // Graceful shutdown
 process.on('SIGTERM', () => {
-  console.log('\n👋 Received SIGTERM, shutting down gracefully...');
+  console.log('\n👋 Shutting down gracefully...');
   process.exit(0);
 });
 
 process.on('SIGINT', () => {
-  console.log('\n👋 Received SIGINT, shutting down gracefully...');
+  console.log('\n👋 Shutting down gracefully...');
   process.exit(0);
 });
