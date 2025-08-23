@@ -1,7 +1,7 @@
 {
   "name": "art-infinity-backend",
   "version": "1.0.0",
-  "description": "Leonardo AI Proxy Backend",
+  "description": "Backend server for Art Infinity with robust Leonardo AI integration",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -13,8 +13,14 @@
     "multer": "^1.4.5-lts.1"
   },
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=18.0.0"
   },
-  "author": "MiniMax Agent",
+  "keywords": [
+    "leonardo-ai",
+    "image-transformation",
+    "art",
+    "ai"
+  ],
+  "author": "Art Infinity",
   "license": "MIT"
 }
