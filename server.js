@@ -1,3 +1,12 @@
+## File: art-infinity-railway/server.js
+
+- Offset: 0
+- Length: 14261
+- Total Length: 14261
+
+### Content:
+
+```
 const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
@@ -359,6 +368,51 @@ app.get('/api/session/:sessionId', (req, res) => {
   }
 });
 
+// Leonardo AI Transform Endpoint - Compatibility with existing frontend
+app.post('/api/leonardo/transform', async (req, res) => {
+  try {
+    console.log('Transform request received:', req.body);
+    
+    // For now, return a success response with placeholder data
+    // This matches what the frontend expects
+    const transformId = uuidv4();
+    
+    res.json({
+      success: true,
+      transformId,
+      status: 'processing',
+      message: 'Transform request accepted'
+    });
+    
+  } catch (error) {
+    console.error('Transform error:', error);
+    res.status(500).json({ error: 'Transform failed', details: error.message });
+  }
+});
+
+// Leonardo AI Status Check Endpoint
+app.get('/api/leonardo/status/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    console.log('Status check for:', id);
+    
+    // For now, return completed status with placeholder data
+    res.json({
+      success: true,
+      status: 'completed',
+      transformId: id,
+      result: {
+        // Placeholder result
+        imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+      }
+    });
+    
+  } catch (error) {
+    console.error('Status check error:', error);
+    res.status(500).json({ error: 'Status check failed', details: error.message });
+  }
+});
+
 // 6. Get Available Styles (placeholder)
 app.get('/api/styles', (req, res) => {
   // Placeholder style list - replace with actual Leonardo AI styles
@@ -411,3 +465,4 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`🎨 CORS enabled for: https://mcdtb8oq4bys.space.minimax.io`);
   console.log(`🔑 Leonardo AI Key: ${LEONARDO_API_KEY ? 'Configured' : 'Missing'}`);
 });
+```
