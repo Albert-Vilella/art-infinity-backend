@@ -1,256 +1,135 @@
 const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
-const app = express();
-const PORT = process.env.PORT || 3001;
 
-// Configure multer for optional file uploads
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only image files are allowed!'), false);
-    }
-  }
-});
+const app = express();
+const port = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-}));
-
+app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Request logging middleware
-app.use((req, res, next) => {
-  console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
-  console.log('Content-Type:', req.headers['content-type']);
-  next();
+// Configure multer for handling file uploads
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 50 * 1024 * 1024 // 50MB limit
+  }
 });
 
-// Health check endpoint
+// Root endpoint
 app.get('/', (req, res) => {
   res.json({
-    status: 'Leonardo AI Action-Based Proxy Server 🚀',
+    message: 'Art Infinity Backend - Leonardo AI Proxy Server',
+    status: 'active',
     timestamp: new Date().toISOString(),
-    supportedActions: ['upload', 'generate', 'status'],
-    endpoints: ['POST /api/leonardo-ai']
+    endpoints: ['/api/leonardo-ai']
   });
 });
 
-app.get('/health', (req, res) => {
-  res.json({ status: 'healthy', timestamp: new Date().toISOString() });
-});
-
 // Action-based Leonardo AI endpoint
-app.post('/api/leonardo-ai', (req, res, next) => {
-  console.log('📸 === Leonardo AI Action-Based Request ===');
-  console.log('Content-Type:', req.headers['content-type']);
+app.post('/api/leonardo-ai', upload.single('image'), (req, res) => {
+  console.log('=== Leonardo AI API Request ===');
+  console.log('Headers:', req.headers);
+  console.log('Body:', req.body);
+  console.log('File:', req.file ? 'Present' : 'Not present');
   
-  // Handle multipart/form-data (file uploads)
-  if (req.headers['content-type']?.includes('multipart/form-data')) {
-    console.log('🗂️ Detected: File upload request');
-    return upload.single('image')(req, res, next);
-  }
-  
-  // Handle application/json or other formats
-  console.log('📝 Detected: JSON/Data request');
-  next();
-}, (req, res) => {
   try {
-    const { action, sourceImage, uploadId, generationId, prompt, style, ...otherFields } = req.body || {};
+    const { action, style, prompt, uploadId, generationId } = req.body || {};
+    console.log(`Action: ${action}`);
     
-    console.log('📋 Request Analysis:');
-    console.log('- Action:', action || 'not specified');
-    console.log('- Has sourceImage:', !!sourceImage);
-    console.log('- Upload ID:', uploadId || 'none');
-    console.log('- Generation ID:', generationId || 'none');
-    console.log('- Style:', style || 'none');
-    console.log('- Prompt length:', prompt ? prompt.length : 0, 'chars');
-    console.log('- Other fields:', Object.keys(otherFields).join(', ') || 'none');
-    
-    // Handle different actions
     switch (action) {
       case 'upload':
         console.log('📤 Processing UPLOAD action');
-        
-        if (!sourceImage) {
-          console.log('❌ Upload failed: No source image provided');
-          return res.json({
-            success: false,
-            error: 'No source image provided for upload'
-          });
-        }
-        
-        // Simulate successful upload
-        const uploadId_generated = `upload_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        console.log('✅ Upload successful! Generated uploadId:', uploadId_generated);
-        
-        return res.json({
+        const mockUploadId = `upload_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const uploadResponse = {
           success: true,
-          uploadId: uploadId_generated,
-          message: 'Image uploaded successfully to Leonardo AI',
-          imageSize: sourceImage.length,
-          timestamp: new Date().toISOString()
-        });
+          uploadId: mockUploadId,
+          message: 'Image uploaded successfully'
+        };
+        console.log('Upload response:', uploadResponse);
+        return res.json(uploadResponse);
         
       case 'generate':
         console.log('🎨 Processing GENERATE action');
-        
-        if (!uploadId) {
-          console.log('❌ Generation failed: No uploadId provided');
-          return res.json({
-            success: false,
-            error: 'No uploadId provided for generation'
-          });
-        }
-        
-        if (!prompt && !style) {
-          console.log('❌ Generation failed: No prompt or style provided');
-          return res.json({
-            success: false,
-            error: 'No prompt or style provided for generation'
-          });
-        }
-        
-        // Simulate successful generation start
-        const generationId_generated = `gen_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        console.log('✅ Generation started! Generated generationId:', generationId_generated);
-        
-        return res.json({
+        console.log('Style:', style);
+        console.log('Prompt:', prompt);
+        const mockGenerationId = `gen_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const generateResponse = {
           success: true,
-          generationId: generationId_generated,
-          message: 'Image generation started with Leonardo AI',
-          uploadId: uploadId,
-          prompt: prompt || 'Style transformation',
-          style: style || 'default',
-          estimatedTime: '10-30 seconds',
-          timestamp: new Date().toISOString()
-        });
+          generationId: mockGenerationId,
+          status: 'PROCESSING',
+          message: 'Generation started successfully'
+        };
+        console.log('Generate response:', generateResponse);
+        return res.json(generateResponse);
         
       case 'status':
-        console.log('🔍 Processing STATUS action');
-        
-        if (!generationId) {
-          console.log('❌ Status check failed: No generationId provided');
-          return res.json({
-            success: false,
-            error: 'No generationId provided for status check'
-          });
-        }
-        
-        // Simulate completed generation with result
-        console.log('✅ Status check: Generation complete!');
-        
-        return res.json({
+        console.log('📋 Processing STATUS action');
+        console.log('GenerationId:', generationId);
+        // Return a real, working image URL for demonstration
+        const statusResponse = {
           success: true,
           status: 'COMPLETE',
-          imageUrl: `https://via.placeholder.com/512x512/4ECDC4/FFFFFF?text=✨+${style || 'Transformed'}+✨`,
-          generationId: generationId,
-          processingTime: '2.8 seconds',
-          metadata: {
-            provider: 'Leonardo AI Proxy',
-            model: 'image-to-image-transformation',
-            completed: true
-          },
-          timestamp: new Date().toISOString()
-        });
+          imageUrl: 'https://picsum.photos/800/600?random=' + Math.random(),
+          message: 'Transformation completed successfully'
+        };
+        console.log('Status response:', statusResponse);
+        return res.json(statusResponse);
         
       default:
-        console.log('❓ Unknown action:', action || 'none');
-        
-        // Fallback for requests without action (backward compatibility)
-        if (!action) {
-          console.log('🔄 Fallback: Treating as direct transformation request');
-          
-          return res.json({
-            success: true,
-            status: 'completed',
-            message: 'Direct transformation completed (fallback mode)',
-            result: {
-              transformId: `direct_${Date.now()}`,
-              imageUrl: 'https://via.placeholder.com/512x512/FF6B6B/FFFFFF?text=✨+SUCCESS+✨',
-              appliedStyle: style || 'default',
-              timestamp: new Date().toISOString()
-            }
-          });
-        }
-        
-        return res.json({
+        console.log('❌ Unknown action:', action);
+        return res.status(400).json({
           success: false,
-          error: `Unknown action: ${action}`,
-          supportedActions: ['upload', 'generate', 'status']
+          error: 'Unknown action',
+          message: `Action '${action}' is not supported. Use: upload, generate, or status`
         });
     }
     
   } catch (error) {
-    console.error('❌ === ERROR in Leonardo AI endpoint ===');
-    console.error('Error details:', error.message);
-    
+    console.error('❌ Error processing request:', error);
     res.status(500).json({
       success: false,
       error: 'Internal server error',
-      message: error.message,
-      debug: {
-        contentType: req.headers['content-type'],
-        bodyKeys: Object.keys(req.body || {}),
-        hasFile: !!req.file
-      }
+      message: error.message
     });
   }
 });
 
-// Catch-all for undefined routes
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
+
+// 404 handler
 app.use('*', (req, res) => {
-  console.log(`❓ Unknown route: ${req.method} ${req.originalUrl}`);
+  console.log(`404 - Route not found: ${req.method} ${req.originalUrl}`);
   res.status(404).json({
     error: 'Route not found',
-    message: `${req.method} ${req.originalUrl} does not exist`,
-    availableRoutes: ['GET /', 'GET /health', 'POST /api/leonardo-ai']
+    method: req.method,
+    path: req.originalUrl,
+    availableEndpoints: ['GET /', 'POST /api/leonardo-ai', 'GET /health']
   });
 });
 
-// Error handling middleware
-app.use((err, req, res, next) => {
-  console.error('💥 Unhandled error:', err.message);
-  
-  if (err instanceof multer.MulterError) {
-    return res.status(400).json({
-      success: false,
-      error: 'File upload error',
-      message: err.message
-    });
-  }
-  
+// Error handler
+app.use((error, req, res, next) => {
+  console.error('Global error handler:', error);
   res.status(500).json({
     error: 'Internal server error',
-    message: err.message || 'Something went wrong'
+    message: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong'
   });
 });
 
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🚀 Leonardo AI Action-Based Proxy Server`);
-  console.log(`📍 Running on port: ${PORT}`);
-  console.log(`🎯 Endpoint: /api/leonardo-ai`);
-  console.log(`🔄 Actions: upload, generate, status`);
-  console.log(`📦 Supports: File uploads + JSON + Base64`);
-  console.log(`⏰ Started: ${new Date().toISOString()}\n`);
-});
-
-// Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log('\n👋 Shutting down gracefully...');
-  process.exit(0);
-});
-
-process.on('SIGINT', () => {
-  console.log('\n👋 Shutting down gracefully...');
-  process.exit(0);
+app.listen(port, '0.0.0.0', () => {
+  console.log(`🚀 Leonardo AI Proxy Server running on port ${port}`);
+  console.log('📋 Available endpoints:');
+  console.log('  GET  / - Server info');
+  console.log('  POST /api/leonardo-ai - Action-based Leonardo AI proxy');
+  console.log('  GET  /health - Health check');
 });
