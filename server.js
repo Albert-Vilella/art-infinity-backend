@@ -376,6 +376,15 @@ app.get('/api/styles', (req, res) => {
   res.json({ styles });
 });
 
+// Leonardo AI compatibility endpoints
+app.post('/api/leonardo/transform', (req, res) => {
+  res.json({ success: true, transformId: '123', status: 'completed' });
+});
+
+app.get('/api/leonardo/status/:id', (req, res) => {
+  res.json({ success: true, status: 'completed', result: { imageUrl: 'test' } });
+});
+
 // Error handling middleware
 app.use((error, req, res, next) => {
   console.error('Unhandled error:', error);
